@@ -1,0 +1,131 @@
+research_task:
+  description: >
+    Research the company named or symbolized as "{company}" on the Pakistan Stock Exchange.
+
+    Step 1 — Use the SERPER search tool to find the PSX ticker symbol for "{company}" if it is not already a ticker.
+
+    Step 2 — Once you have the ticker, scrape https://dps.psx.com.pk/company/<TICKER> using the scrape tool to extract
+    authoritative screening data. Collect every metric listed below. If a metric is not found on the page or in any
+    search result, mark it explicitly as "Unavailable" — do NOT estimate, guess, or leave it blank.
+
+    Metrics to collect (with what each means for a beginner):
+      Valuation:
+        - P/E Ratio (Price-to-Earnings): How many rupees you pay for every Rs 1 of profit. Lower can mean cheaper — compare to sector average.
+        - P/B Ratio (Price-to-Book): Are you paying more or less than the company's paper worth? Below 1 means trading below book value.
+        - EPS (Earnings Per Share): Company profit divided by number of shares. Growing EPS year-over-year is a good sign.
+        - Dividend Yield: Annual dividend ÷ share price, expressed as %. Free income just for holding the stock.
+      Profitability:
+        - ROE (Return on Equity): For every Rs 100 shareholders invested, how much profit did the company generate? Higher is better.
+        - Net Profit Margin: Out of every Rs 100 in revenue, how much is left as profit?
+        - ROA (Return on Assets): How efficiently the company turns assets (factories, cash, equipment) into profit.
+      Financial Health:
+        - Debt-to-Equity (D/E) Ratio: How much debt vs shareholder money funds the company. Very high D/E = higher risk.
+        - Current Ratio: Can the company pay its short-term bills? Above 1 = yes. Below 1 = warning sign.
+        - Interest Coverage Ratio: Can the company comfortably pay interest on loans? Below 1.5x is a danger zone.
+      Growth:
+        - Revenue Growth (YoY): Is the company selling more than last year?
+        - EPS Growth (YoY): Is profit per share growing? Consistent growth over 3-5 years is a strong signal.
+      PSX Context:
+        - 52-Week High/Low: Price range over the past year — shows if the stock is near its peak or a potential bargain.
+        - Free Float %: What percentage of shares are publicly tradeable. Low free float = more price volatility.
+        - Market Cap: Total value of all shares. Indicates whether this is a large stable company or a smaller riskier one.
+        - Sector and Index Membership (KSE-100 / KSE-30 / etc.)
+
+    Step 3 — Use SERPER to collect supporting context: earnings announcements, dividend history, governance, recent news,
+    and any regulatory filings. Capture source links for every finding.
+
+    Write in plain English throughout. Any financial term not defined above must be explained on first use.
+
+  expected_output: >
+    A structured report on "{company}" containing two parts:
+
+    Part 1 — Metrics Table
+    A markdown table with three columns: Metric | Value | What it means for you.
+    Include every metric from the list above. Mark any metric not found as "Unavailable" in the Value column.
+    The "What it means for you" column should use the plain-English explanations provided in the task description,
+    adjusted for the actual value found (e.g. "P/E of 8 — relatively cheap compared to the sector average of 12").
+
+    Part 2 — Research Bullets
+    10-12 concise bullet points covering: what the company does, sector/index, recent news, earnings, dividends,
+    governance highlights, and any red flags. Each bullet must include a source citation or URL.
+    Write so a first-time investor can understand every point without prior market knowledge.
+  agent: research_agent
+
+analysis_task:
+  description: >
+    Using the research findings (including the metrics table), produce a balanced outlook on "{company}" covering
+    past performance, present position, and future prospects. Highlight revenue/earnings trends, market positioning,
+    risks, and catalysts. Define every financial term on first use. Write clearly enough that a beginner with no
+    finance background can read it and understand what the company does, how it has performed, and what to watch for.
+    If the research marked any metric as "Unavailable", acknowledge this limitation honestly in the relevant section —
+    do not fill in gaps with assumptions.
+  expected_output: >
+    A markdown report with the following sections:
+      - **Overview** — what the company does, its sector, and index membership in 2-3 plain sentences.
+      - **Past** — historical performance trends, key milestones, dividend track record.
+      - **Present** — current financials using the metrics table (call out any Unavailable metrics), market position, recent news.
+      - **Future** — growth catalysts, risks on the horizon, analyst consensus if available.
+      - **Risks** — 3-5 specific risks a beginner should be aware of.
+      - **Opportunities** — 2-4 potential upsides with brief reasoning.
+      - **Sentiment** — one line: Bullish / Neutral / Bearish and a single sentence explaining why.
+      - **Beginner Takeaway** — 2-3 sentences in plain English summarising what a new investor should understand about this company.
+    Reference research insights inline with source notes where useful.
+  context:
+    - research_task
+  agent: analyst_agent
+
+stocks_task:
+  description: >
+    Based on the research and analysis reports, evaluate whether "{company}" is viable for a beginner-friendly
+    Systematic Investment Plan (SIP). Do not create a month-by-month PKR allocation plan. Score the stock using a
+    weighted scorecard using these exact categories and weights from SIP_PLAN_VARS.md: Growth 25%,
+    Profitability 20%, Financial Health 20%, Cash Flow 15%, Valuation 10%, Stability & Risk 5%,
+    and Qualitative 5%.
+
+    Use only evidence from the research and analysis reports. If a key metric was marked "Unavailable", list it in
+    unavailable data notes and reduce the confidence score when the missing data materially limits the verdict. Keep the
+    language plain, conservative, and suitable for a first-time investor. Add a disclaimer that this is educational only,
+    not financial advice.
+
+    End the report with a fenced JSON block labeled sip_summary. The JSON must be valid and must exactly follow this
+    structure:
+    {
+      "verdict": "SIP" | "Watchlist" | "Avoid",
+      "weighted_score": number,
+      "confidence_score": number,
+      "categories": [
+        {
+          "name": string,
+          "weight": number,
+          "score": number,
+          "weighted_score": number,
+          "rationale": string
+        }
+      ],
+      "key_metrics": [
+        {
+          "metric": string,
+          "value": string or number or null,
+          "benchmark": string or number or null,
+          "signal": "Positive" | "Neutral" | "Negative" | "Unavailable",
+          "explanation": string
+        }
+      ],
+      "risks": [string],
+      "unavailable_metrics": [string]
+    }
+  expected_output: >
+    A markdown report containing:
+      - **Verdict** — SIP / Watchlist / Avoid, with a weighted score and confidence score.
+      - **Weighted Category Scorecard** — a table with columns: Category | Weight | Score | Weighted Score | Rationale.
+      - **Key Metrics** — a table with columns: Metric | Value | Benchmark | Signal | Explanation.
+      - **Rationale** — 4-6 concise bullets explaining the verdict in beginner-friendly language.
+      - **Risks** — 3-5 bullet points tied specifically to the analysis report.
+      - **Unavailable Data Notes** — list missing metrics and how they affected confidence; write "None" only if nothing is missing.
+      - **Disclaimer** — one line stating this SIP viability scorecard is for educational purposes only and not financial advice.
+      - A final fenced JSON block labeled sip_summary containing the same verdict, weighted_score, confidence_score,
+        categories, key_metrics, risks, and unavailable_metrics. Do not include comments or trailing commas in the JSON.
+  context:
+    - research_task
+    - analysis_task
+  agent: stocks_agent
